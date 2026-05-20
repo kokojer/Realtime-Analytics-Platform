@@ -1,0 +1,97 @@
+import KeyIcon from '@mui/icons-material/Key'
+import MoreHorizIcon from '@mui/icons-material/MoreHoriz'
+import {
+  IconButton,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableFooter,
+  TableHead,
+  TablePagination,
+  TableRow,
+  Typography,
+} from '@mui/material'
+import { formatDisplayedRows, maskApiKeyPrefix } from '@/shared/lib/formatters'
+import type { ApiKey } from '@/shared/types'
+import { ApiKeysEmptyState, MaskedPrefix } from './ApiKeysTable.styles'
+
+interface ApiKeysTableProps {
+  apiKeys: ApiKey[]
+  page: number
+  rowsPerPage: number
+  onPageChange: (page: number) => void
+  onRowsPerPageChange: (rowsPerPage: number) => void
+  onOpenActions: (anchor: HTMLElement, apiKey: ApiKey) => void
+}
+
+export function ApiKeysTable({
+  apiKeys,
+  page,
+  rowsPerPage,
+  onPageChange,
+  onRowsPerPageChange,
+  onOpenActions,
+}: ApiKeysTableProps) {
+  const visibleKeys = apiKeys.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+
+  if (apiKeys.length === 0) {
+    return (
+      <ApiKeysEmptyState>
+        <KeyIcon />
+        <Typography variant="h6">Ключей пока нет</Typography>
+        <Typography color="text.secondary">
+          Создайте первый ключ для отправки событий в ingest.
+        </Typography>
+      </ApiKeysEmptyState>
+    )
+  }
+
+  return (
+    <TableContainer>
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>Название ключа</TableCell>
+            <TableCell>Префикс ключа</TableCell>
+            <TableCell>Дата создания</TableCell>
+            <TableCell align="right" />
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {visibleKeys.map((key) => (
+            <TableRow key={key.id} hover>
+              <TableCell>{key.name}</TableCell>
+              <TableCell>
+                <MaskedPrefix>{maskApiKeyPrefix(key.prefix)}</MaskedPrefix>
+              </TableCell>
+              <TableCell>{new Date(key.createdAt).toLocaleString('ru-RU')}</TableCell>
+              <TableCell align="right">
+                <IconButton
+                  aria-label="Открыть меню ключа"
+                  onClick={(event) => onOpenActions(event.currentTarget, key)}
+                >
+                  <MoreHorizIcon />
+                </IconButton>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+        <TableFooter>
+          <TableRow>
+            <TablePagination
+              count={apiKeys.length}
+              page={page}
+              rowsPerPage={rowsPerPage}
+              onPageChange={(_, nextPage) => onPageChange(nextPage)}
+              onRowsPerPageChange={(event) => onRowsPerPageChange(Number(event.target.value))}
+              rowsPerPageOptions={[5, 10, 20]}
+              labelRowsPerPage="Строк на странице"
+              labelDisplayedRows={formatDisplayedRows}
+            />
+          </TableRow>
+        </TableFooter>
+      </Table>
+    </TableContainer>
+  )
+}
