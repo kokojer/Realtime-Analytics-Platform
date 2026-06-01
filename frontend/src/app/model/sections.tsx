@@ -8,6 +8,7 @@ import { AppSection, type AppSectionConfig } from '@/widgets/app-shell'
 export const appSections: AppSectionConfig[] = [
   {
     id: AppSection.Analytics,
+    path: '/analytics',
     label: 'Аналитика',
     title: 'Аналитика событий',
     icon: AnalyticsIcon as SvgIconComponent,
@@ -15,6 +16,7 @@ export const appSections: AppSectionConfig[] = [
   },
   {
     id: AppSection.Keys,
+    path: '/api-keys',
     label: 'API-ключи',
     title: 'API-ключи',
     subtitle: 'Основной сценарий выпуска и удаления ключей',

@@ -1,0 +1,15 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    queries: "sql/postgres/queries"
+    schema: "db/migrations/postgres"
+    gen:
+      go:
+        package: "sqlc"
+        out: "internal/platform/postgres/sqlc"
+        sql_package: "pgx/v5"
+        overrides:
+          - column: "api_keys.created_at"
+            go_type:
+              import: "time"
+              type: "Time"

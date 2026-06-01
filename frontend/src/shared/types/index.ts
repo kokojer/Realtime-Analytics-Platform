@@ -21,6 +21,8 @@ export enum ApiKeyStatus {
 export enum QueryKey {
   Analytics = 'analytics',
   ApiKeys = 'api-keys',
+  LatestEvents = 'latest-events',
+  AnalyticsLive = 'analytics-live',
 }
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
@@ -36,6 +38,8 @@ export interface EventRecord {
 
 export interface ChartPoint {
   label: string
+  bucketStart: string
+  bucketEnd: string
   accepted: number
   error: number
 }
@@ -47,9 +51,8 @@ export interface AnalyticsData {
     errors: number
   }
   chart: ChartPoint[]
-  events: EventRecord[]
   sources: string[]
-  eventNames: string[]
+  eventNamesBySource: Record<string, string[]>
 }
 
 export interface ApiKey {

@@ -1,32 +1,32 @@
 import { useState } from 'react'
 import AddIcon from '@mui/icons-material/Add'
 import { Box, Button, Typography } from '@mui/material'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiKeysTable } from '@/entities/api-key'
 import { ApiKeyActionsMenu } from '@/features/api-key-actions'
 import { CreateApiKeyDialog } from '@/features/create-api-key'
 import { DeleteApiKeyDialog } from '@/features/delete-api-key'
-import { fetchApiKeys } from '@/shared/api/mockApi'
+import { fetchApiKeys } from '@/shared/api/httpApi'
 import { QueryKey, type ApiKey } from '@/shared/types'
 import { ApiKeysHeader, ApiKeysPanel, ApiKeysTitle } from './ApiKeysPage.styles'
 
 export function ApiKeysPage() {
+  const queryClient = useQueryClient()
   const [keyPage, setKeyPage] = useState(0)
   const [keyRowsPerPage, setKeyRowsPerPage] = useState(5)
-  const [apiKeyOverrides, setApiKeyOverrides] = useState<ApiKey[] | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<ApiKey | null>(null)
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
   const [menuKey, setMenuKey] = useState<ApiKey | null>(null)
 
   const apiKeysQuery = useQuery({
-    queryKey: [QueryKey.ApiKeys],
-    queryFn: fetchApiKeys,
-    staleTime: Infinity,
-    gcTime: Infinity,
+    queryKey: [QueryKey.ApiKeys, keyPage, keyRowsPerPage],
+    queryFn: () => fetchApiKeys(keyRowsPerPage, keyPage * keyRowsPerPage),
+    placeholderData: (previousData) => previousData,
   })
 
-  const apiKeys = apiKeyOverrides ?? apiKeysQuery.data ?? []
+  const apiKeys = apiKeysQuery.data?.items ?? []
+  const apiKeysTotal = apiKeysQuery.data?.total ?? 0
 
   return (
     <Box className="page">
@@ -47,6 +47,7 @@ export function ApiKeysPage() {
 
         <ApiKeysTable
           apiKeys={apiKeys}
+          total={apiKeysTotal}
           page={keyPage}
           rowsPerPage={keyRowsPerPage}
           onPageChange={setKeyPage}
@@ -70,12 +71,20 @@ export function ApiKeysPage() {
       <CreateApiKeyDialog
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreated={(apiKey) => setApiKeyOverrides([apiKey, ...apiKeys])}
+        onCreated={() => {
+          setKeyPage(0)
+          void queryClient.invalidateQueries({ queryKey: [QueryKey.ApiKeys] })
+        }}
       />
       <DeleteApiKeyDialog
         apiKey={deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        onDeleted={(apiKey) => setApiKeyOverrides(apiKeys.filter((key) => key.id !== apiKey.id))}
+        onDeleted={() => {
+          if (apiKeys.length === 1 && keyPage > 0) {
+            setKeyPage(keyPage - 1)
+          }
+          void queryClient.invalidateQueries({ queryKey: [QueryKey.ApiKeys] })
+        }}
       />
     </Box>
   )

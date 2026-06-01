@@ -7,6 +7,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -15,13 +16,14 @@ import {
   TableHead,
   TablePagination,
   TableRow,
+  Skeleton,
   Tooltip,
   Typography,
 } from '@mui/material'
 import { eventTypeLabels } from '@/shared/config/labels'
 import { formatDisplayedRows } from '@/shared/lib/formatters'
 import { EventType, type EventRecord } from '@/shared/types'
-import { AnalyticsPanel, PanelTitle, PayloadButton, PayloadViewer, TableEmptyState } from './Analytics.styles'
+import { AnalyticsPanel, PanelHeader, PanelHeaderTitle, PayloadButton, PayloadViewer, TableEmptyState } from './Analytics.styles'
 
 interface PayloadDialogState {
   title: string
@@ -32,19 +34,27 @@ interface EventsTableProps {
   events: EventRecord[]
   page: number
   rowsPerPage: number
+  total: number
+  loading?: boolean
+  pausedNewEventsCount?: number
   onPageChange: (page: number) => void
   onRowsPerPageChange: (rowsPerPage: number) => void
+  onReturnToLive: () => void
 }
 
 export function EventsTable({
   events,
   page,
   rowsPerPage,
+  total,
+  loading = false,
+  pausedNewEventsCount = 0,
   onPageChange,
   onRowsPerPageChange,
+  onReturnToLive,
 }: EventsTableProps) {
   const [payloadDialog, setPayloadDialog] = useState<PayloadDialogState | null>(null)
-  const visibleEvents = events.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+  const paginationCount = total
 
   const openPayloadDialog = (event: EventRecord) => {
     setPayloadDialog({
@@ -56,8 +66,34 @@ export function EventsTable({
   return (
     <>
       <AnalyticsPanel>
-        <PanelTitle variant="h6">Последние события</PanelTitle>
-        {events.length === 0 ? (
+        <PanelHeader>
+          <PanelHeaderTitle variant="h6">Последние события</PanelHeaderTitle>
+          {pausedNewEventsCount > 0 ? (
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <Chip size="small" color="primary" label={`Новых событий: ${pausedNewEventsCount.toLocaleString('ru-RU')}`} />
+              <Button size="small" variant="outlined" onClick={onReturnToLive}>
+                Вернуться к live-обновлению
+              </Button>
+            </Stack>
+          ) : null}
+        </PanelHeader>
+        {loading ? (
+          <TableContainer sx={{ width: '100%' }}>
+            <Table size="small" sx={{ width: '100%', tableLayout: 'fixed' }}>
+              <TableBody>
+                {Array.from({ length: rowsPerPage }).map((_, rowIndex) => (
+                  <TableRow key={rowIndex}>
+                    {Array.from({ length: 5 }).map((__, cellIndex) => (
+                      <TableCell key={cellIndex}>
+                        <Skeleton />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        ) : events.length === 0 ? (
           <TableEmptyState>
             <TimelineIcon />
             <Typography variant="h6">Событий не найдено</Typography>
@@ -66,8 +102,26 @@ export function EventsTable({
             </Typography>
           </TableEmptyState>
         ) : (
-          <TableContainer>
-            <Table size="small">
+          <TableContainer sx={{ width: '100%' }}>
+            <Table
+              size="small"
+              sx={{
+                width: '100%',
+                tableLayout: 'fixed',
+                '& .MuiTableHead-root .MuiTableCell-root, & .MuiTableBody-root .MuiTableCell-root': {
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                },
+              }}
+            >
+              <colgroup>
+                <col style={{ width: '18%' }} />
+                <col style={{ width: '22%' }} />
+                <col style={{ width: '20%' }} />
+                <col style={{ width: '16%' }} />
+                <col style={{ width: '24%' }} />
+              </colgroup>
               <TableHead>
                 <TableRow>
                   <TableCell>Время</TableCell>
@@ -78,7 +132,7 @@ export function EventsTable({
                 </TableRow>
               </TableHead>
               <TableBody>
-                {visibleEvents.map((event) => (
+                {events.map((event) => (
                   <TableRow key={event.id} hover>
                     <TableCell>{new Date(event.time).toLocaleString('ru-RU')}</TableCell>
                     <TableCell>{event.eventName}</TableCell>
@@ -104,12 +158,12 @@ export function EventsTable({
               <TableFooter>
                 <TableRow>
                   <TablePagination
-                    count={events.length}
+                    count={paginationCount}
                     page={page}
                     rowsPerPage={rowsPerPage}
                     onPageChange={(_, nextPage) => onPageChange(nextPage)}
                     onRowsPerPageChange={(event) => onRowsPerPageChange(Number(event.target.value))}
-                    rowsPerPageOptions={[5, 10, 20]}
+                    rowsPerPageOptions={[50, 100, 200]}
                     labelRowsPerPage="Строк на странице"
                     labelDisplayedRows={formatDisplayedRows}
                   />

@@ -12,7 +12,7 @@ import {
   Tooltip,
 } from '@mui/material'
 import { useMutation } from '@tanstack/react-query'
-import { createMockApiKey } from '@/shared/api/mockApi'
+import { createApiKey } from '@/shared/api/httpApi'
 import type { ApiKey } from '@/shared/types'
 import { useToast } from '@/shared/ui/toast'
 import { DialogFieldsStack } from './CreateApiKeyDialog.styles'
@@ -31,7 +31,7 @@ export function CreateApiKeyDialog({ open, onClose, onCreated }: CreateApiKeyDia
   const [formError, setFormError] = useState('')
 
   const createKeyMutation = useMutation({
-    mutationFn: () => createMockApiKey(secret, keyName),
+    mutationFn: () => createApiKey(secret, keyName),
     onSuccess: ({ apiKey, fullKey }) => {
       onCreated(apiKey)
       setCreatedKey(fullKey)

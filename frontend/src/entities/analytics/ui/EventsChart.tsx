@@ -1,19 +1,23 @@
 import AnalyticsIcon from '@mui/icons-material/Analytics'
-import { Typography } from '@mui/material'
+import { Skeleton, Typography } from '@mui/material'
 import { LineChart } from '@mui/x-charts/LineChart'
 import type { ChartPoint } from '@/shared/types'
 import { AnalyticsPanel, ChartEmptyState, ChartTitle } from './Analytics.styles'
 
 interface EventsChartProps {
   chart: ChartPoint[]
-  hasEvents: boolean
+  loading?: boolean
 }
 
-export function EventsChart({ chart, hasEvents }: EventsChartProps) {
+export function EventsChart({ chart, loading = false }: EventsChartProps) {
+  const hasChartData = chart.some((point) => point.accepted > 0 || point.error > 0)
+
   return (
     <AnalyticsPanel>
       <ChartTitle variant="h6">События во времени</ChartTitle>
-      {!hasEvents ? (
+      {loading ? (
+        <Skeleton variant="rounded" height={320} />
+      ) : !hasChartData ? (
         <ChartEmptyState>
           <AnalyticsIcon />
           <Typography variant="h6">Нет данных для графика</Typography>

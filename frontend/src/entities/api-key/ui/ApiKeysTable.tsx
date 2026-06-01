@@ -18,6 +18,7 @@ import { ApiKeysEmptyState, MaskedPrefix } from './ApiKeysTable.styles'
 
 interface ApiKeysTableProps {
   apiKeys: ApiKey[]
+  total: number
   page: number
   rowsPerPage: number
   onPageChange: (page: number) => void
@@ -27,15 +28,14 @@ interface ApiKeysTableProps {
 
 export function ApiKeysTable({
   apiKeys,
+  total,
   page,
   rowsPerPage,
   onPageChange,
   onRowsPerPageChange,
   onOpenActions,
 }: ApiKeysTableProps) {
-  const visibleKeys = apiKeys.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-
-  if (apiKeys.length === 0) {
+  if (total === 0) {
     return (
       <ApiKeysEmptyState>
         <KeyIcon />
@@ -48,8 +48,29 @@ export function ApiKeysTable({
   }
 
   return (
-    <TableContainer>
-      <Table size="small">
+    <TableContainer sx={{ width: '100%' }}>
+      <Table
+        size="small"
+        sx={{
+          width: '100%',
+          tableLayout: 'fixed',
+          '& .MuiTableHead-root .MuiTableCell-root:not(:last-child), & .MuiTableBody-root .MuiTableCell-root:not(:last-child)': {
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          },
+          '& .MuiTableCell-root:last-child': {
+            paddingLeft: 1,
+            paddingRight: 1,
+          },
+        }}
+      >
+        <colgroup>
+          <col style={{ width: '40%' }} />
+          <col style={{ width: '30%' }} />
+          <col style={{ width: '22%' }} />
+          <col style={{ width: '8%' }} />
+        </colgroup>
         <TableHead>
           <TableRow>
             <TableCell>Название ключа</TableCell>
@@ -59,7 +80,7 @@ export function ApiKeysTable({
           </TableRow>
         </TableHead>
         <TableBody>
-          {visibleKeys.map((key) => (
+          {apiKeys.map((key) => (
             <TableRow key={key.id} hover>
               <TableCell>{key.name}</TableCell>
               <TableCell>
@@ -80,7 +101,7 @@ export function ApiKeysTable({
         <TableFooter>
           <TableRow>
             <TablePagination
-              count={apiKeys.length}
+              count={total}
               page={page}
               rowsPerPage={rowsPerPage}
               onPageChange={(_, nextPage) => onPageChange(nextPage)}

@@ -85,6 +85,8 @@ API service не требует пользовательской авториз�
 
 Пользовательские API-запросы проходят через Nginx Ingress Controller, затем через Kubernetes Service `api` к pods `api service`.
 
+API service публикует машинное описание своего HTTP-контракта через `GET /openapi.json`. OpenAPI-схема генерируется Huma из Go-типов и зарегистрированных endpoints сервиса. Схема должна описывать все пользовательские endpoints API service, health/readiness endpoints и формат ошибок. Frontend использует эту схему как источник типов для HTTP-запросов и ответов, чтобы контракт backend и frontend не расходился вручную. Для ручной проверки API service также отдает HTML-документацию, например через `GET /docs`.
+
 ### Ingest Service
 
 `ingest service` - Go-сервис для приема событий от внешних систем.

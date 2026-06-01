@@ -20,6 +20,7 @@ import {
 export interface AppSectionConfig {
   id: AppSection
   label: string
+  path: string
   title: string
   icon: SvgIconComponent
   render: () => ReactNode
@@ -30,7 +31,7 @@ interface AppShellProps {
   activeSection: AppSectionConfig
   children: ReactNode
   sections: AppSectionConfig[]
-  onSectionChange: (section: AppSection) => void
+  onSectionChange: (section: AppSectionConfig) => void
 }
 
 export function AppShell({ activeSection, children, sections, onSectionChange }: AppShellProps) {
@@ -52,7 +53,7 @@ export function AppShell({ activeSection, children, sections, onSectionChange }:
               <NavigationItem
                 key={item.id}
                 selected={activeSection.id === item.id}
-                onClick={() => onSectionChange(item.id)}
+                onClick={() => onSectionChange(item)}
               >
                 <ListItemIcon>
                   <Icon />

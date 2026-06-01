@@ -91,6 +91,18 @@ export const PanelTitle = styled(Typography)({
   marginBottom: 16,
 })
 
+export const PanelHeader = styled(Box)({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
+  marginBottom: 16,
+})
+
+export const PanelHeaderTitle = styled(Typography)({
+  fontWeight: 800,
+})
+
 export const ChartTitle = styled(Typography)({
   fontWeight: 800,
   marginBottom: 8,
