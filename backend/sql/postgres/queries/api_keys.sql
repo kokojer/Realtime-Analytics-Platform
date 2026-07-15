@@ -20,3 +20,9 @@ UPDATE api_keys
 SET deleted_at = now()
 WHERE id = $1
   AND deleted_at IS NULL;
+
+-- name: GetActiveAPIKeyByHash :one
+SELECT id::text, name, key_prefix AS prefix, created_at
+FROM api_keys
+WHERE key_hash = $1
+  AND deleted_at IS NULL;

@@ -1,11 +1,6 @@
 package api
 
-import (
-	"strconv"
-	"strings"
-
-	"realtime-analytics-platform/backend/internal/platform/config"
-)
+import "realtime-analytics-platform/backend/internal/platform/config"
 
 const defaultAddr = ":5001"
 
@@ -32,33 +27,7 @@ func LoadConfig() Config {
 		APIKeyPrefix:       config.GetEnv("API_KEY_PREFIX", "rap_live"),
 		RedisAddr:          config.GetEnv("REDIS_ADDR", ""),
 		RedisPassword:      config.GetEnv("REDIS_PASSWORD", ""),
-		RedisDB:            parseInt(config.GetEnv("REDIS_DB", "0"), 0),
-		CORSAllowedOrigins: splitCSV(config.GetEnv("CORS_ALLOWED_ORIGINS", "")),
+		RedisDB:            config.GetEnvInt("REDIS_DB", 0),
+		CORSAllowedOrigins: config.SplitCSV(config.GetEnv("CORS_ALLOWED_ORIGINS", "")),
 	}
-}
-
-func parseInt(value string, fallback int) int {
-	parsed, err := strconv.Atoi(value)
-	if err != nil {
-		return fallback
-	}
-
-	return parsed
-}
-
-func splitCSV(value string) []string {
-	if value == "" {
-		return nil
-	}
-
-	parts := strings.Split(value, ",")
-	items := make([]string, 0, len(parts))
-	for _, part := range parts {
-		item := strings.TrimSpace(part)
-		if item != "" {
-			items = append(items, item)
-		}
-	}
-
-	return items
 }

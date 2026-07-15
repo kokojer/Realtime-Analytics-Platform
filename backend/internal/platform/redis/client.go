@@ -2,6 +2,7 @@ package redis
 
 import (
 	"context"
+	"time"
 
 	goredis "github.com/redis/go-redis/v9"
 )
@@ -41,6 +42,21 @@ func (client *Client) LRange(ctx context.Context, key string, start int64, stop 
 
 func (client *Client) Get(ctx context.Context, key string) (string, error) {
 	return client.client.Get(ctx, key).Result()
+}
+
+func (client *Client) Ping(ctx context.Context) error {
+	return client.client.Ping(ctx).Err()
+}
+
+func (client *Client) IncrByWithExpire(ctx context.Context, key string, value int64, ttl time.Duration) (int64, error) {
+	pipe := client.client.TxPipeline()
+	counter := pipe.IncrBy(ctx, key, value)
+	pipe.Expire(ctx, key, ttl)
+	if _, err := pipe.Exec(ctx); err != nil {
+		return 0, err
+	}
+
+	return counter.Val(), nil
 }
 
 func (client *Client) Close() error {

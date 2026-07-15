@@ -94,12 +94,11 @@ API service публикует машинное описание своего HT
 Задачи:
 
 - принимать `POST /events`;
-- принимать `POST /events/batch`;
 - проверять API-ключ;
 - проверять размер запроса;
 - выполнять базовую валидацию payload'а;
-- применять rate limiting, когда будет добавлен Redis;
-- публиковать событие или пачку событий в Kafka;
+- применять rate limiting через Redis;
+- публиковать массив событий в Kafka;
 - быстро возвращать клиенту `202 Accepted`.
 
 Ingest service не должен писать события напрямую в ClickHouse. Его задача - принять событие и надежно передать его в Kafka.
@@ -108,9 +107,13 @@ Ingest service не должен писать события напрямую в
 
 Если API-ключ отсутствует или не найден в PostgreSQL, ingest service должен отклонить запрос и не публиковать событие в Kafka.
 
+После проверки API-ключа ingest service должен проверить лимиты в Redis. Если лимит по ключу, проекту или tenant'у превышен, сервис должен вернуть `429 Too Many Requests` и не публиковать событие в Kafka.
+
 ### Kafka
 
 Kafka используется как очередь и буфер между приемом событий и обработкой.
+
+Backend-сервисы работают с Kafka через Go-библиотеку `franz-go` (`github.com/twmb/franz-go`). Ingest service использует ее для producer'а в topic `events.raw`, worker service - для чтения сообщений из Kafka.
 
 Задачи Kafka:
 
@@ -134,11 +137,13 @@ events.dead_letter
 events.enriched
 ```
 
-Ключ партиционирования стоит выбирать так, чтобы сохранять нужный порядок обработки внутри проекта или tenant'а. Первичный вариант:
+Ключ партиционирования стоит выбирать так, чтобы сохранять нужный порядок обработки внутри клиента, проекта или tenant'а. В первой версии, пока во входящем событии нет `project_id` и `tenant_id`, ключ строится от `api_key_id`.
 
 ```text
-tenant_id или project_id
+api_key_id
 ```
+
+Если позже у API-ключа появится связь с project или tenant, partition key можно будет заменить на `project_id` или `tenant_id` без изменения HTTP-контракта события.
 
 ### Worker Service
 
@@ -217,15 +222,17 @@ ORDER BY (tenant_id, project_id, event_name, event_time);
 
 ### Redis
 
-Redis не является обязательным компонентом первой версии.
+Redis входит в состав системы и используется для быстрых временных данных, которые не должны храниться в PostgreSQL или ClickHouse.
 
-Redis стоит добавлять, когда появится конкретная потребность:
+Основные сценарии Redis:
 
 - rate limiting для ingest-запросов;
 - дедупликация событий по `event_id`;
 - кэширование тяжелых запросов дашбордов;
 - realtime-счетчики для live-виджетов;
 - временное состояние WebSocket или SSE.
+
+Rate limiting для ingest service является обязательным сценарием. Ingest service должен обращаться к Redis до публикации события в Kafka и отклонять запросы сверх лимита ответом `429 Too Many Requests`.
 
 Redis не должен быть источником истины для аналитической истории.
 
@@ -248,6 +255,10 @@ flowchart LR
     I2 --> K
     I3 --> K
 
+    I1 --> R["Redis"]
+    I2 --> R
+    I3 --> R
+
     K --> W1["Go Worker #1"]
     K --> W2["Go Worker #2"]
     K --> W3["Go Worker #3"]
@@ -267,8 +278,8 @@ flowchart LR
     A1 --> CH
     A2 --> CH
 
-    A1 -. optional .-> R["Redis"]
-    A2 -. optional .-> R
+    A1 --> R
+    A2 --> R
 ```
 
 ## Поток записи события
@@ -277,12 +288,14 @@ flowchart LR
 sequenceDiagram
     participant S as Сторонняя система
     participant I as Ingest Service
+    participant R as Redis
     participant K as Kafka
     participant W as Worker Service
     participant C as ClickHouse
 
     S->>I: POST /events
     I->>I: Проверка API-ключа и базовая валидация
+    I->>R: Проверка rate limit
     I->>K: Publish в events.raw
     I-->>S: 202 Accepted
 
@@ -314,7 +327,7 @@ sequenceDiagram
     A-->>F: Данные для графиков и таблиц
 ```
 
-Redis в этом потоке опционален. Если Redis еще не добавлен, API service читает данные напрямую из PostgreSQL и ClickHouse.
+Redis в этом потоке используется для короткого кэша тяжелых аналитических запросов. Если кэш недоступен, API service может временно читать данные напрямую из PostgreSQL и ClickHouse, но это считается деградацией, а не штатным отсутствием Redis.
 
 Чтение данных для дашборда не требует авторизации пользователя.
 
@@ -354,7 +367,7 @@ worker: 1 инстанс
 kafka: 1 broker
 postgres: 1 инстанс
 clickhouse: 1 инстанс
-redis: не обязателен
+redis: 1 инстанс
 ```
 
 Для production под 1000 RPS:
@@ -370,7 +383,7 @@ worker: 3-6 pod'ов
 kafka: 3 broker'а
 postgres: primary + backups, опционально read replica
 clickhouse: 1 node на старте, кластер позже при росте объема данных
-redis: опционально
+redis: 1-3 инстанса в зависимости от требований к отказоустойчивости
 ```
 
 Первыми масштабируются `ingest service` и `worker service`, потому что именно они принимают и обрабатывают основной поток событий.
@@ -385,12 +398,16 @@ redis: опционально
 
 Если ingest service получает больше трафика, чем worker'ы успевают обработать, растет consumer lag в Kafka. Это сигнал для масштабирования worker'ов или оптимизации записи в ClickHouse.
 
+Если Redis временно недоступен, ingest service не должен обходить rate limiting молча. Для публичного ingest API безопаснее вернуть временную ошибку, например `503 Service Unavailable`, чем принять неограниченный поток событий без контроля лимитов.
+
 ## Наблюдаемость
 
 Минимальные метрики:
 
 - RPS ingest service;
 - процент ошибок ingest service;
+- количество rate-limit отказов ingest service;
+- latency запросов ingest service к Redis;
 - latency публикации в Kafka;
 - Kafka consumer lag;
 - размер batch'а worker'а;
@@ -399,6 +416,7 @@ redis: опционально
 - latency запросов API service;
 - latency запросов PostgreSQL;
 - latency запросов ClickHouse;
+- latency запросов Redis;
 - количество invalid и dead-letter событий.
 
 Логи должны быть структурированными и содержать request ID или correlation ID, где это применимо.
@@ -419,5 +437,5 @@ redis: опционально
 - Использовать PostgreSQL только для операционных данных.
 - Использовать ClickHouse для аналитики и event history.
 - Использовать `sqlc` для PostgreSQL-запросов.
-- Добавлять Redis только под конкретный сценарий.
+- Использовать Redis для rate limiting ingest-запросов и временных быстрых данных.
 - Масштабировать сервисы независимо, а не весь проект целиком.

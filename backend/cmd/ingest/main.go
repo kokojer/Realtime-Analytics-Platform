@@ -9,7 +9,6 @@ import (
 	"realtime-analytics-platform/backend/internal/ingest"
 	ingestapp "realtime-analytics-platform/backend/internal/ingest/app"
 	"realtime-analytics-platform/backend/internal/platform/config"
-	"realtime-analytics-platform/backend/internal/platform/httpserver"
 )
 
 func main() {
@@ -24,10 +23,13 @@ func main() {
 
 	cfg := ingest.LoadConfig()
 
-	handler := ingestapp.NewHandler()
-	server := httpserver.New(cfg.Addr, handler.Routes(), logger)
+	app, err := ingestapp.New(ctx, cfg, logger)
+	if err != nil {
+		logger.Error("ingest service initialization failed", slog.Any("error", err))
+		os.Exit(1)
+	}
 
-	if err := server.Run(ctx); err != nil {
+	if err := app.Run(ctx); err != nil {
 		logger.Error("ingest service stopped with error", slog.Any("error", err))
 		os.Exit(1)
 	}

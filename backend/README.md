@@ -36,3 +36,17 @@ sqlc generate
 ```
 
 Пока внешние зависимости не подключены: каркас использует только стандартную библиотеку Go.
+
+## Env для Ingest service
+
+- `INGEST_ADDR` - HTTP-адрес сервиса.
+- `POSTGRES_DSN` - PostgreSQL DSN для проверки API-ключей.
+- `API_KEY_HASH_SECRET` - секрет HMAC-SHA256 для проверки полного API-ключа.
+- `REDIS_ADDR` - Redis URL для rate limiting.
+- `KAFKA_BROKERS` - список Kafka broker'ов через запятую.
+- `KAFKA_TOPIC` - topic для сырых событий, по умолчанию `events.raw`.
+- `INGEST_MAX_REQUEST_BODY_BYTES` - максимальный размер HTTP body.
+- `INGEST_MAX_BATCH_EVENTS` - максимальное количество событий в массиве.
+- `INGEST_MAX_EVENT_BYTES` - максимальный размер одного события.
+- `INGEST_RATE_LIMIT_PER_MINUTE` - лимит событий на API-ключ в минуту.
+- `INGEST_READINESS_TIMEOUT_SECONDS` - timeout readiness-проверок.

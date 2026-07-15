@@ -2,7 +2,9 @@ package postgres
 
 import (
 	"context"
+	"errors"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -83,4 +85,21 @@ func (repository *APIKeyRepository) Delete(ctx context.Context, id string) (bool
 	}
 
 	return rowsAffected > 0, nil
+}
+
+func (repository *APIKeyRepository) GetActiveByHash(ctx context.Context, hash string) (domain.APIKey, bool, error) {
+	row, err := repository.queries.GetActiveAPIKeyByHash(ctx, hash)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.APIKey{}, false, nil
+		}
+		return domain.APIKey{}, false, err
+	}
+
+	return domain.APIKey{
+		ID:        row.ID,
+		Name:      row.Name,
+		Prefix:    row.Prefix,
+		CreatedAt: row.CreatedAt,
+	}, true, nil
 }

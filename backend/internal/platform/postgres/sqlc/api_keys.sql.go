@@ -71,6 +71,32 @@ func (q *Queries) DeleteAPIKey(ctx context.Context, id pgtype.UUID) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const getActiveAPIKeyByHash = `-- name: GetActiveAPIKeyByHash :one
+SELECT id::text, name, key_prefix AS prefix, created_at
+FROM api_keys
+WHERE key_hash = $1
+  AND deleted_at IS NULL
+`
+
+type GetActiveAPIKeyByHashRow struct {
+	ID        string
+	Name      string
+	Prefix    string
+	CreatedAt time.Time
+}
+
+func (q *Queries) GetActiveAPIKeyByHash(ctx context.Context, keyHash string) (GetActiveAPIKeyByHashRow, error) {
+	row := q.db.QueryRow(ctx, getActiveAPIKeyByHash, keyHash)
+	var i GetActiveAPIKeyByHashRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Prefix,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const listAPIKeys = `-- name: ListAPIKeys :many
 SELECT id::text, name, key_prefix AS prefix, created_at
 FROM api_keys
